@@ -14,3 +14,7 @@ Spin a 3D globe, tap a glowing dot, and hear a song from where it was born. Mobi
 - No API keys, no backend, no tracking.
 
 **Live:** https://sonic-globe-omega.vercel.app
+
+## Architecture and evaluation
+
+![Component map and evaluation](docs/architecture.png)
