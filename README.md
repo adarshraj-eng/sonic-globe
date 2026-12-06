@@ -13,4 +13,4 @@ Spin a 3D globe, tap a glowing dot, and hear a song from where it was born. Mobi
 - 3D by three.js (cdnjs). The globe texture loads from jsDelivr; if it is offline the globe still works with a plain surface and graticule.
 - No API keys, no backend, no tracking.
 
-**Live:** (coming right up)
+**Live:** https://sonic-globe-omega.vercel.app
