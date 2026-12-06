@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Sonic Globe: spin a 3D globe, tap a glowing dot, and hear a song from where it was born.">
+<title>Sonic Globe</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
+<style>
+:root{--bg:#05070f;--panel:#0f1424;--panel2:#18203a;--text:#eef2ff;--muted:#8d99c0;--line:rgba(255,255,255,.1);--acc:#6ee7ff;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);overscroll-behavior:none}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:clamp(14px,3.9vw,16px);line-height:1.35;overflow:hidden;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+input{font:inherit;font-size:16px;color:var(--text)}
+#app{position:fixed;inset:0;height:100dvh;max-width:560px;margin:0 auto;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+.top{position:absolute;left:0;right:0;top:0;padding:calc(var(--sat) + 12px) 14px 0;pointer-events:none;z-index:3;background:linear-gradient(var(--bg) 25%,transparent)}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;pointer-events:none}
+.brand b{font-size:1.25rem;font-weight:900;letter-spacing:-.02em}
+.brand b i{font-style:normal;background:linear-gradient(90deg,#6ee7ff,#ff7ad9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand span{font-size:.75rem;color:var(--muted)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;background:rgba(15,20,36,.85);border:1.5px solid var(--line);font-weight:700;font-size:.82rem;white-space:nowrap;backdrop-filter:blur(8px)}
+.chip.on{background:var(--c,#6ee7ff);color:#04101a;border-color:transparent}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:0 14px calc(var(--sab) + 14px);z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none;transition:opacity .25s,transform .25s}
+.bar>*{pointer-events:auto}
+.bar.hide{opacity:0;transform:translateY(20px);pointer-events:none}
+.bar.hide>*{pointer-events:none}
+.hint{flex:1;font-size:.75rem;color:var(--muted);text-align:center;text-shadow:0 1px 8px #000}
+.fb{min-width:52px;height:52px;padding:0 16px;border-radius:26px;background:rgba(15,20,36,.9);border:1.5px solid var(--line);font-weight:800;font-size:.85rem;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;gap:6px}
+.fb:active{transform:scale(.94)}
+.zoom{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:8px}
+.zoom button{width:44px;height:44px;border-radius:50%;background:rgba(15,20,36,.85);border:1.5px solid var(--line);font-size:1.3rem;font-weight:700;backdrop-filter:blur(8px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-radius:26px 26px 0 0;border-top:1px solid var(--line);padding:10px 16px calc(var(--sab) + 16px);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.3,1);max-height:62%;overflow-y:auto;box-shadow:0 -20px 50px -20px #000;-webkit-overflow-scrolling:touch}
+.sheet.on{transform:none}
+.grab{width:42px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.xb{position:absolute;right:12px;top:10px;width:40px;height:40px;border-radius:50%;background:var(--panel2);font-size:1rem}
+.head{display:flex;gap:12px;align-items:center;padding-right:40px}
+.art{width:64px;height:64px;border-radius:14px;flex:none;background:var(--panel2) center/cover;display:grid;place-items:center;font-size:2rem}
+.head b{display:block;font-size:1.15rem;line-height:1.2}
+.head span{color:var(--muted);font-size:.9rem}
+.loc{margin:12px 0 8px;font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tag{font-size:.75rem;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--panel2)}
+.tag small{display:block;font-size:.62rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.play{display:flex;align-items:center;gap:12px}
+.pb{width:54px;height:54px;border-radius:50%;flex:none;font-size:1.3rem;color:#04101a;background:var(--c,var(--acc));display:grid;place-items:center}
+.pb:disabled{opacity:.35}
+.prog{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--c,var(--acc))}
+.cap{font-size:.72rem;color:var(--muted);margin:8px 0 10px;min-height:1.2em}
+.links{display:flex;gap:8px}
+.links a{flex:1;text-align:center;text-decoration:none;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 6px;font-weight:700;font-size:.82rem;min-height:44px}
+.lst{position:absolute;inset:0;z-index:12;background:rgba(5,7,15,.96);display:none;flex-direction:column;padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 10px)}
+.lst.on{display:flex}
+.lst h2{font-size:1.2rem;margin-bottom:10px}
+.in{width:100%;min-height:48px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;outline:none;user-select:text;-webkit-user-select:text}
+.in:focus{border-color:var(--acc)}
+.rows{flex:1;overflow-y:auto;margin:10px 0;-webkit-overflow-scrolling:touch}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);min-height:56px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 10px var(--c);background:var(--c)}
+.row div{flex:1;min-width:0}
+.row b,.row span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row span{color:var(--muted);font-size:.8rem}
+.row em{font-style:normal;font-size:1.3rem}
+.load{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);color:var(--muted);transition:opacity .5s}
+.load.gone{opacity:0;pointer-events:none}
+.toast{position:absolute;left:50%;bottom:calc(var(--sab) + 90px);transform:translateX(-50%);background:#fff;color:#111;font-weight:700;padding:10px 16px;border-radius:14px;z-index:40;font-size:.85rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88%;text-align:center}
+.toast.on{opacity:1}
+@media (max-width:360px){.hint{font-size:.66rem}.fb{padding:0 12px}}
+@media (max-height:560px){.chips{padding-bottom:8px}.sheet{max-height:75%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div class="top">
+    <div class="brand"><b>Sonic<i>Globe</i> 🌍</b><span id="count"></span></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+  <div class="bar" id="bar">
+    <button class="fb" id="lbtn">☰ List</button>
+    <div class="hint">Drag to spin · pinch to zoom · tap a glowing dot</div>
+    <button class="fb" id="rbtn">🎲 Surprise</button>
+  </div>
+  <div class="sheet" id="sheet"></div>
+  <div class="lst" id="lst"><h2>All songs</h2><input class="in" id="q" placeholder="Search song, artist, city, language…" autocomplete="off"><div class="rows" id="rows"></div><button class="fb" id="lclose" style="width:100%">Close</button></div>
+  <div class="load" id="load">Spinning up the globe…</div>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const flag=cc=>String.fromCodePoint(...[...cc.toUpperCase()].map(c=>127397+c.charCodeAt(0)));
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)}
+
+/* ---------- data: [title, artist, city, country, cc, lat, lon, language, genre, culture, region] ---------- */
+const COL={"South Asia":"#ff9f43","Latin America":"#ff4d8d","Caribbean":"#2ee6a8","Africa":"#ffd23f","MENA":"#c58bff","Europe":"#6ea8ff","East & SE Asia":"#ff6b6b","North America":"#4dd8ff","Oceania":"#9bff6b"};
+const SONGS=[
+["Tum Hi Ho","Arijit Singh","Mumbai","India","IN",19.08,72.88,"Hindi","Bollywood ballad","Hindi film music","South Asia"],
+["Apsara Aali","Ajay-Atul","Mumbai","India","IN",19.02,72.84,"Marathi","Film song, lavani style","Marathi cinema","South Asia"],
+["Zingaat","Ajay-Atul","Pune","India","IN",18.52,73.86,"Marathi","Folk-pop","Marathi cinema (Sairat)","South Asia"],
+["Chaiyya Chaiyya","Sukhwinder Singh","Chennai","India","IN",13.08,80.27,"Hindi / Urdu","Sufi-inspired film song","A.R. Rahman's Chennai sound","South Asia"],
+["Why This Kolaveri Di","Dhanush","Chennai","India","IN",13.03,80.22,"Tanglish (Tamil + English)","Folk-pop","Tamil cinema","South Asia"],
+["Butta Bomma","Armaan Malik","Hyderabad","India","IN",17.39,78.48,"Telugu","Film pop","Telugu cinema (Tollywood)","South Asia"],
+["Jimikki Kammal","Vineeth Sreenivasan","Kochi","India","IN",9.93,76.27,"Malayalam","Film song","Malayalam cinema (Mollywood)","South Asia"],
+["Lover","Diljit Dosanjh","Jalandhar","India","IN",31.33,75.58,"Punjabi","Punjabi pop","Punjabi / bhangra pop","South Asia"],
+["Pasoori","Ali Sethi","Lahore","Pakistan","PK",31.52,74.36,"Punjabi / Urdu","Coke Studio pop","Pakistani Punjabi-Urdu pop","South Asia"],
+["Mere Rashke Qamar","Nusrat Fateh Ali Khan","Faisalabad","Pakistan","PK",31.42,73.09,"Urdu / Punjabi","Qawwali","Sufi devotional tradition","South Asia"],
+["Manike Mage Hithe","Yohani","Colombo","Sri Lanka","LK",6.93,79.86,"Sinhala","Pop / dance","Sri Lankan pop","South Asia"],
+["El Rey","Vicente Fernández","Guadalajara","Mexico","MX",20.67,-103.35,"Spanish","Ranchera","Mariachi and regional Mexican","Latin America"],
+["Bésame Mucho","Consuelo Velázquez","Mexico City","Mexico","MX",19.43,-99.13,"Spanish","Bolero","Mexican bolero","Latin America"],
+["La Bamba","Ritchie Valens","Veracruz","Mexico","MX",19.17,-96.13,"Spanish","Son jarocho","Veracruz folk tradition","Latin America"],
+["Garota de Ipanema","Stan Getz","Rio de Janeiro","Brazil","BR",-22.98,-43.20,"Portuguese","Bossa nova","Carioca bossa nova","Latin America"],
+["Asa Branca","Luiz Gonzaga","Exu","Brazil","BR",-7.51,-39.72,"Portuguese","Baião / forró","Brazilian northeast sertão","Latin America"],
+["La Bicicleta","Carlos Vives","Barranquilla","Colombia","CO",10.96,-74.80,"Spanish","Vallenato-pop","Colombian Caribbean coast","Latin America"],
+["Por una Cabeza","Carlos Gardel","Buenos Aires","Argentina","AR",-34.60,-58.38,"Spanish","Tango","Rioplatense tango","Latin America"],
+["Despacito","Luis Fonsi","San Juan","Puerto Rico","PR",18.47,-66.11,"Spanish","Reggaeton","Latin pop and reggaeton","Caribbean"],
+["Chan Chan","Buena Vista Social Club","Havana","Cuba","CU",23.11,-82.37,"Spanish","Son cubano","Cuban son","Caribbean"],
+["Burbujas de Amor","Juan Luis Guerra","Santo Domingo","Dominican Republic","DO",18.49,-69.93,"Spanish","Bachata / merengue","Dominican bachata","Caribbean"],
+["Three Little Birds","Bob Marley","Kingston","Jamaica","JM",17.99,-76.79,"English (Jamaican)","Reggae","Jamaican reggae","Caribbean"],
+["Murder She Wrote","Chaka Demus & Pliers","Kingston","Jamaica","JM",18.03,-76.82,"Jamaican Patois","Dancehall","Jamaican dancehall","Caribbean"],
+["Essence","Wizkid","Lagos","Nigeria","NG",6.52,3.38,"English / Pidgin / Yoruba","Afrobeats","Nigerian Afropop","Africa"],
+["Zombie","Fela Kuti","Ikeja","Nigeria","NG",6.60,3.34,"Nigerian Pidgin","Afrobeat","Fela's Kalakuta Republic","Africa"],
+["Water","Tyla","Johannesburg","South Africa","ZA",-26.20,28.05,"English","Amapiano pop","South African amapiano","Africa"],
+["Jerusalema","Master KG","Polokwane","South Africa","ZA",-23.90,29.45,"Zulu","Afro-house","South African gospel-house","Africa"],
+["Pata Pata","Miriam Makeba","Soweto","South Africa","ZA",-26.27,27.86,"Xhosa","Township jive","South African township music","Africa"],
+["Jarabi","Toumani Diabaté","Bamako","Mali","ML",12.64,-8.00,"Instrumental (kora)","Kora / Mande","Mande griot tradition","Africa"],
+["Yèkèrmo Sèw","Mulatu Astatke","Addis Ababa","Ethiopia","ET",9.03,38.74,"Instrumental","Ethio-jazz","Ethiopian jazz","Africa"],
+["Sodade","Cesária Évora","Mindelo","Cape Verde","CV",16.89,-24.99,"Cape Verdean Creole","Morna","Cape Verdean morna","Africa"],
+["Jambo Bwana","Them Mushrooms","Mombasa","Kenya","KE",-4.04,39.67,"Swahili","Benga pop","Swahili coast pop","Africa"],
+["Indépendance Cha Cha","Le Grand Kallé","Kinshasa","DR Congo","CD",-4.44,15.27,"Lingala / French","Congolese rumba","Congolese rumba","Africa"],
+["7 Seconds","Youssou N'Dour","Dakar","Senegal","SN",14.72,-17.47,"Wolof / English / French","Mbalax pop","Senegalese mbalax","Africa"],
+["Enta Omri","Umm Kulthum","Cairo","Egypt","EG",30.04,31.24,"Arabic","Tarab","Classical Egyptian tarab","MENA"],
+["Nour El Ain","Amr Diab","Port Said","Egypt","EG",31.26,32.30,"Arabic","Mediterranean pop","Egyptian pop","MENA"],
+["Didi","Khaled","Oran","Algeria","DZ",35.70,-0.63,"Algerian Arabic","Raï","Algerian raï","MENA"],
+["Simarik","Tarkan","Istanbul","Turkey","TR",41.01,28.98,"Turkish","Turkish pop","Turkish pop","MENA"],
+["Volare","Domenico Modugno","Rome","Italy","IT",41.90,12.50,"Italian","Canzone","Italian pop song","Europe"],
+["La Vie en Rose","Édith Piaf","Paris","France","FR",48.86,2.35,"French","Chanson","Parisian chanson","Europe"],
+["Whiskey in the Jar","The Dubliners","Dublin","Ireland","IE",53.35,-6.26,"English","Irish folk","Irish traditional folk","Europe"],
+["Entre dos aguas","Paco de Lucía","Algeciras","Spain","ES",36.13,-5.45,"Instrumental","Flamenco rumba","Andalusian flamenco","Europe"],
+["Barco Negro","Amália Rodrigues","Lisbon","Portugal","PT",38.72,-9.14,"Portuguese","Fado","Lisbon fado","Europe"],
+["Zorba's Dance","Mikis Theodorakis","Athens","Greece","GR",37.98,23.73,"Instrumental","Sirtaki","Greek bouzouki music","Europe"],
+["Dancing Queen","ABBA","Stockholm","Sweden","SE",59.33,18.07,"English","Pop","Swedish pop","Europe"],
+["Du Hast","Rammstein","Berlin","Germany","DE",52.52,13.40,"German","Industrial metal","Neue Deutsche Härte","Europe"],
+["Take On Me","a-ha","Oslo","Norway","NO",59.91,10.75,"English","Synth-pop","Norwegian synth-pop","Europe"],
+["Bohemian Rhapsody","Queen","London","United Kingdom","GB",51.51,-0.13,"English","Rock opera","British rock","Europe"],
+["Wonderwall","Oasis","Manchester","United Kingdom","GB",53.48,-2.24,"English","Britpop","Mancunian Britpop","Europe"],
+["Svefn-g-englar","Sigur Rós","Reykjavík","Iceland","IS",64.15,-21.94,"Icelandic / Vonlenska","Post-rock","Icelandic post-rock","Europe"],
+["Stefania","Kalush Orchestra","Kyiv","Ukraine","UA",50.45,30.52,"Ukrainian","Folk-rap","Ukrainian folk-hip-hop","Europe"],
+["Plastic Love","Mariya Takeuchi","Tokyo","Japan","JP",35.68,139.69,"Japanese","City pop","Japanese city pop","East & SE Asia"],
+["Sukiyaki","Kyu Sakamoto","Kawasaki","Japan","JP",35.52,139.72,"Japanese","Pop ballad","Japanese kayōkyoku","East & SE Asia"],
+["Gangnam Style","PSY","Seoul","South Korea","KR",37.50,127.03,"Korean","K-pop / dance","Korean pop","East & SE Asia"],
+["The Moon Represents My Heart","Teresa Teng","Taipei","Taiwan","TW",25.03,121.56,"Mandarin","Mandopop","Mandopop classic","East & SE Asia"],
+["Yi Wu Suo You","Cui Jian","Beijing","China","CN",39.90,116.41,"Mandarin","Chinese rock","Beijing rock","East & SE Asia"],
+["Yuve Yuve Yu","The HU","Ulaanbaatar","Mongolia","MN",47.89,106.91,"Mongolian","Folk metal","Mongolian throat-singing metal","East & SE Asia"],
+["Lathi","Weird Genius","Jakarta","Indonesia","ID",-6.20,106.85,"Javanese / English","Electropop","Indonesian electropop","East & SE Asia"],
+["Hãy Trao Cho Anh","Sơn Tùng M-TP","Hanoi","Vietnam","VN",21.03,105.85,"Vietnamese","V-pop","Vietnamese pop","East & SE Asia"],
+["Johnny B. Goode","Chuck Berry","St. Louis","United States","US",38.63,-90.20,"English","Rock and roll","St. Louis rock and roll","North America"],
+["What a Wonderful World","Louis Armstrong","New Orleans","United States","US",29.95,-90.07,"English","Jazz","New Orleans jazz","North America"],
+["Jolene","Dolly Parton","Nashville","United States","US",36.16,-86.78,"English","Country","Nashville country","North America"],
+["Dancing in the Street","Martha and the Vandellas","Detroit","United States","US",42.33,-83.05,"English","Motown soul","The Motown sound","North America"],
+["Alright","Kendrick Lamar","Compton","United States","US",33.90,-118.22,"English","Hip-hop","West Coast hip-hop","North America"],
+["Juicy","The Notorious B.I.G.","Brooklyn","United States","US",40.65,-73.95,"English","Hip-hop","East Coast hip-hop","North America"],
+["Your Love","Frankie Knuckles","Chicago","United States","US",41.88,-87.63,"English","House","Chicago house","North America"],
+["Hotline Bling","Drake","Toronto","Canada","CA",43.65,-79.38,"English","Pop-rap","The Toronto sound","North America"],
+["Smells Like Teen Spirit","Nirvana","Aberdeen","United States","US",46.98,-123.81,"English","Grunge","Pacific Northwest grunge","North America"],
+["Down Under","Men at Work","Melbourne","Australia","AU",-37.81,144.96,"English","Pub rock","Australian rock","Oceania"],
+["How Bizarre","OMC","Auckland","New Zealand","NZ",-36.85,174.76,"English / Spanish","Pasifika pop","Auckland Pasifika pop","Oceania"],
+["Treaty","Yothu Yindi","Yirrkala","Australia","AU",-12.25,136.89,"Yolŋu Matha / English","Aboriginal rock","Yolŋu music, Arnhem Land","Oceania"],
+["Over the Rainbow","Israel Kamakawiwoʻole","Honolulu","United States","US",21.31,-157.86,"English","Hawaiian ukulele","Hawaiian ukulele tradition","Oceania"]
+].map(([title,artist,city,country,cc,lat,lon,lang,genre,culture,region],i)=>({i,title,artist,city,country,cc,lat,lon,lang,genre,culture,region,col:COL[region]}));
+const REGIONS=Object.keys(COL);
+let filter="All";
+const inFilter=s=>filter==="All"||s.region===filter;
+
+/* ---------- three.js globe ---------- */
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let renderer,scene,camera,globe,markers=[],cLat=18,cLon=78,camDist=3.4,tgt=null,shift=0,idleAt=0,sel=-1,vLat=0,vLon=0;
+const MIND=1.25,MAXD=4.8;
+const ll2v=(lat,lon,r=1)=>{const p=(90-lat)*Math.PI/180,t=(lon+180)*Math.PI/180;return new THREE.Vector3(-r*Math.sin(p)*Math.cos(t),r*Math.cos(p),r*Math.sin(p)*Math.sin(t))};
+function initGL(){
+  const cv=$("#gl");
+  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(45,1,.05,50);
+  globe=new THREE.Group();scene.add(globe);
+  const mat=new THREE.MeshBasicMaterial({color:0x14274d});
+  globe.add(new THREE.Mesh(new THREE.SphereGeometry(1,64,64),mat));
+  // graticule so the globe reads even before the texture arrives
+  const g=[],seg=64;
+  for(let lat=-60;lat<=60;lat+=30)for(let k=0;k<seg;k++){const a=ll2v(lat,k*360/seg-180,1.001),b=ll2v(lat,(k+1)*360/seg-180,1.001);g.push(a.x,a.y,a.z,b.x,b.y,b.z)}
+  for(let lon=-180;lon<180;lon+=30)for(let k=0;k<seg;k++){const a=ll2v(-90+k*180/seg,lon,1.001),b=ll2v(-90+(k+1)*180/seg,lon,1.001);g.push(a.x,a.y,a.z,b.x,b.y,b.z)}
+  const gg=new THREE.BufferGeometry();gg.setAttribute("position",new THREE.Float32BufferAttribute(g,3));
+  globe.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x4a6fb8,transparent:true,opacity:.22})));
+  // atmosphere
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.14,48,48),new THREE.ShaderMaterial({
+    vertexShader:"varying vec3 n;void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+    fragmentShader:"varying vec3 n;void main(){float i=pow(0.72-dot(n,vec3(0.,0.,1.)),3.);gl_FragColor=vec4(.35,.65,1.,1.)*i;}",
+    side:THREE.BackSide,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false})));
+  // stars
+  const sp=[];for(let i=0;i<700;i++){const v=new THREE.Vector3().randomDirection?new THREE.Vector3().randomDirection():new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();sp.push(v.x*20,v.y*20,v.z*20)}
+  const sg=new THREE.BufferGeometry();sg.setAttribute("position",new THREE.Float32BufferAttribute(sp,3));
+  scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.05,transparent:true,opacity:.7,depthWrite:false})));
+  // texture (optional)
+  new THREE.TextureLoader().setCrossOrigin("anonymous").load("https://cdn.jsdelivr.net/npm/three-globe@2.31.1/example/img/earth-dark.jpg",
+    t=>{mat.map=t;mat.color.setRGB(2.2,2.2,2.4);mat.needsUpdate=true;done()},undefined,()=>{toast("Map texture offline, using the simple globe");done()});
+  // markers
+  const hc=document.createElement("canvas");hc.width=hc.height=64;const hx=hc.getContext("2d"),gr=hx.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.25,"rgba(255,255,255,.55)");gr.addColorStop(1,"rgba(255,255,255,0)");hx.fillStyle=gr;hx.fillRect(0,0,64,64);
+  const htex=new THREE.CanvasTexture(hc);
+  const ringGeo=new THREE.RingGeometry(.026,.032,40),dotGeo=new THREE.SphereGeometry(.011,12,12);
+  SONGS.forEach(s=>{
+    const grp=new THREE.Group(),v=ll2v(s.lat,s.lon,1.004);grp.position.copy(v);grp.lookAt(v.clone().multiplyScalar(2));
+    const c=new THREE.Color(s.col);
+    const dot=new THREE.Mesh(dotGeo,new THREE.MeshBasicMaterial({color:c}));
+    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:htex,color:c,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));halo.scale.setScalar(.075);
+    const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,side:THREE.DoubleSide,depthWrite:false}));ring.visible=false;
+    grp.add(halo,dot,ring);globe.add(grp);markers.push({s,grp,halo,ring});
+  });
+  resize();new ResizeObserver(resize).observe($("#app"));
+  last=performance.now();requestAnimationFrame(loop);
+}
+let doneOnce=false;function done(){if(doneOnce)return;doneOnce=true;$("#load").classList.add("gone")}
+function resize(){const a=$("#app"),w=a.clientWidth,h=a.clientHeight;if(!renderer||!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;
+  // keep the same horizontal field of view on tall phone screens so the whole globe fits the width
+  camera.fov=2*Math.atan(Math.tan(22.5*Math.PI/180)/Math.min(camera.aspect,1))*180/Math.PI;camera.updateProjectionMatrix()}
+let last=0;
+function loop(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  if(tgt){
+    const k=1-Math.exp(-dt*(reduce?30:4.5));
+    let dl=((tgt.lon-cLon+540)%360)-180;cLon+=dl*k;cLat+=(tgt.lat-cLat)*k;camDist+=(tgt.d-camDist)*k;
+    if(Math.abs(dl)<.15&&Math.abs(tgt.lat-cLat)<.15&&Math.abs(tgt.d-camDist)<.01)tgt=null;
+  }else{
+    cLon+=vLon;cLat+=vLat;vLon*=.94;vLat*=.94;if(Math.abs(vLon)<.002)vLon=0;if(Math.abs(vLat)<.002)vLat=0;
+    if(!reduce&&sel<0&&now-idleAt>3500&&!ptrs.size)cLon+=dt*4; // gentle auto-spin when idle
+  }
+  cLat=Math.max(-80,Math.min(80,cLat));cLon=((cLon+540)%360)-180;
+  globe.rotation.set(cLat*Math.PI/180,-(cLon+90)*Math.PI/180,0);
+  const wantShift=sel>=0?.4*Math.tan(camera.fov*Math.PI/360)*(camDist-1):0;shift+=(wantShift-shift)*(1-Math.exp(-dt*6));
+  globe.position.y=shift;
+  camera.position.set(0,0,camDist);camera.lookAt(0,0,0);
+  const sc=Math.max(.55,Math.min(1.5,(camDist-.85)/2.1)),t=now/1000;
+  for(const m of markers){
+    m.grp.visible=inFilter(m.s);
+    const on=m.s.i===sel;m.grp.scale.setScalar(sc*(on?1.5:1));m.halo.scale.setScalar(on?.11:.075);
+    m.ring.visible=on;if(on){const p=reduce?1:1+((t*1.4)%1)*.9;m.ring.scale.setScalar(p);m.ring.material.opacity=reduce?.9:1-((t*1.4)%1)}
+  }
+  renderer.render(scene,camera);requestAnimationFrame(loop);
+}
+
+/* ---------- input ---------- */
+const ptrs=new Map();let tapStart=null,pinch=0;
+const cv=$("#gl");
+const kScale=()=>.28*Math.max(.25,(camDist-1)/2.4);
+cv.addEventListener("pointerdown",e=>{
+  cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  tgt=null;vLon=vLat=0;idleAt=performance.now();
+  tapStart=ptrs.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),moved:0}:null;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}
+});
+cv.addEventListener("pointermove",e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;idleAt=performance.now();
+  if(ptrs.size===1){
+    const cl=v=>Math.max(-3,Math.min(3,v));
+    cLon-=dx*kScale();cLat+=dy*kScale();vLon=cl(-dx*kScale()*.5);vLat=cl(dy*kScale()*.5);
+    if(tapStart)tapStart.moved+=Math.abs(dx)+Math.abs(dy);
+  }else if(ptrs.size===2){
+    const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinch)camDist=Math.max(MIND,Math.min(MAXD,camDist*pinch/d));pinch=d;vLon=vLat=0;
+  }
+});
+function up(e){
+  const had=ptrs.delete(e.pointerId);if(!had)return;
+  if(ptrs.size<2)pinch=0;
+  if(tapStart&&e.type==="pointerup"&&tapStart.moved<10&&performance.now()-tapStart.t<450)tap(e.clientX,e.clientY);
+  tapStart=null;
+}
+cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",e=>{e.preventDefault();camDist=Math.max(MIND,Math.min(MAXD,camDist*Math.exp(e.deltaY*.0012)));idleAt=performance.now()},{passive:false});
+const zoom=f=>{tgt=null;camDist=Math.max(MIND,Math.min(MAXD,camDist*f));idleAt=performance.now()};
+$("#zin").onclick=()=>zoom(.78);$("#zout").onclick=()=>zoom(1.28);
+function pick(x,y){
+  const r=cv.getBoundingClientRect(),cam=new THREE.Vector3(0,0,camDist).sub(globe.position),mid=globe.position;
+  let best=null,bd=34;
+  for(const m of markers){
+    if(!m.grp.visible)continue;
+    const w=m.grp.getWorldPosition(new THREE.Vector3());
+    if(w.clone().sub(mid).dot(cam)<=1)continue; // far side
+    const p=w.clone().project(camera),sx=(p.x+1)/2*r.width+r.left,sy=(1-p.y)/2*r.height+r.top,d=Math.hypot(sx-x,sy-y);
+    if(d<bd){bd=d;best=m}
+  }
+  return best;
+}
+function tap(x,y){const m=pick(x,y);if(m)select(m.s.i);else if(sel>=0)closeSheet()}
+
+/* ---------- selection + sheet ---------- */
+function flyTo(s){tgt={lat:s.lat,lon:s.lon,d:Math.min(camDist,2.1)};idleAt=performance.now()}
+function select(i){
+  sel=i;const s=SONGS[i];flyTo(s);showSheet(s);$("#bar").classList.add("hide");
+}
+function closeSheet(){stopAudio();sel=-1;$("#sheet").classList.remove("on");$("#bar").classList.remove("hide");idleAt=performance.now()}
+const au=new Audio();au.preload="none";const cache={};
+function stopAudio(){au.pause();au.removeAttribute("src");au.load()}
+const nrm=t=>String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
+async function lookup(s){
+  if(cache[s.i]!==undefined)return cache[s.i];
+  const q=encodeURIComponent(`${s.title} ${s.artist}`),a1=nrm(s.artist.split(" ")[0]),t1=nrm(s.title).slice(0,5);
+  for(const cc of new Set([s.cc,"US"])){
+    try{
+      const c=new AbortController(),to=setTimeout(()=>c.abort(),6000);
+      const r=await fetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&limit=5&country=${cc}`,{signal:c.signal});clearTimeout(to);
+      const j=await r.json();
+      const hit=(j.results||[]).find(x=>x.previewUrl&&(nrm(x.artistName).includes(a1)||nrm(x.trackName).includes(t1)));
+      if(hit){cache[s.i]=hit;return hit}
+    }catch(e){}
+  }
+  return(cache[s.i]=null);
+}
+function showSheet(s){
+  const sh=$("#sheet"),yt="https://www.youtube.com/results?search_query="+encodeURIComponent(s.title+" "+s.artist),sp="https://open.spotify.com/search/"+encodeURIComponent(s.title+" "+s.artist);
+  sh.style.setProperty("--c",s.col);
+  sh.innerHTML=`<div class="grab"></div><button class="xb" id="x" aria-label="Close">✕</button>
+    <div class="head"><div class="art" id="art">${flag(s.cc)}</div><div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div></div>
+    <div class="loc">📍 ${esc(s.city)}, ${esc(s.country)} ${flag(s.cc)}</div>
+    <div class="tags"><div class="tag"><small>Language</small>${esc(s.lang)}</div><div class="tag"><small>Genre</small>${esc(s.genre)}</div><div class="tag"><small>Culture</small>${esc(s.culture)}</div></div>
+    <div class="play"><button class="pb" id="pb" disabled aria-label="Play preview">▶</button><div class="prog"><i id="pg"></i></div></div>
+    <div class="cap" id="cap">Finding the song…</div>
+    <div class="links"><a href="${yt}" target="_blank" rel="noopener noreferrer">▶ YouTube</a><a href="${sp}" target="_blank" rel="noopener noreferrer">🎧 Spotify</a></div>`;
+  sh.scrollTop=0;sh.classList.add("on");
+  $("#x").onclick=closeSheet;
+  stopAudio();
+  lookup(s).then(hit=>{
+    if(sel!==s.i)return;
+    const pb=$("#pb"),cap=$("#cap");if(!pb)return;
+    if(!hit){cap.textContent="No preview found. Try the links below.";return}
+    if(hit.artworkUrl100)$("#art").style.backgroundImage=`url(${hit.artworkUrl100.replace("100x100","200x200")})`,$("#art").textContent="";
+    cap.textContent=`30s preview · ${hit.trackName} — ${hit.artistName}`;pb.disabled=false;
+    pb.onclick=()=>{
+      if(au.src&&au.src===hit.previewUrl&&!au.paused){au.pause();return}
+      if(au.src!==hit.previewUrl)au.src=hit.previewUrl;
+      au.play().catch(()=>toast("Couldn't play the preview"));
+    };
+  });
+}
+au.onplay=()=>{const b=$("#pb");if(b)b.textContent="❚❚"};
+au.onpause=()=>{const b=$("#pb");if(b)b.textContent="▶"};
+au.onended=()=>{const b=$("#pb");if(b)b.textContent="▶";const p=$("#pg");if(p)p.style.width="0"};
+au.ontimeupdate=()=>{const p=$("#pg");if(p&&au.duration)p.style.width=(au.currentTime/au.duration*100)+"%"};
+
+/* ---------- chips, list, surprise ---------- */
+function chips(){
+  $("#chips").innerHTML=["All",...REGIONS].map(r=>`<button class="chip ${r===filter?"on":""}" data-r="${esc(r)}" style="--c:${COL[r]||"#6ee7ff"}">${esc(r)}</button>`).join("");
+  const n=SONGS.filter(inFilter).length;$("#count").textContent=`${n} song${n===1?"":"s"}`;
+}
+$("#chips").onclick=e=>{
+  const b=e.target.closest(".chip");if(!b)return;filter=b.dataset.r;chips();idleAt=performance.now();
+  if(sel>=0&&!inFilter(SONGS[sel]))closeSheet();
+  if(filter!=="All"){const L=SONGS.filter(inFilter);const lat=L.reduce((a,s)=>a+s.lat,0)/L.length;let x=0,y=0;L.forEach(s=>{x+=Math.cos(s.lon*Math.PI/180);y+=Math.sin(s.lon*Math.PI/180)});tgt={lat,lon:Math.atan2(y,x)*180/Math.PI,d:3.0}}
+  else tgt={lat:cLat,lon:cLon,d:3.4};
+};
+$("#rbtn").onclick=()=>{const L=SONGS.filter(inFilter);select(L[Math.floor(Math.random()*L.length)].i)};
+function rows(q=""){
+  q=nrm(q);
+  $("#rows").innerHTML=SONGS.filter(s=>inFilter(s)&&(!q||nrm([s.title,s.artist,s.city,s.country,s.lang,s.genre,s.culture].join(" ")).includes(q))).map(s=>
+    `<button class="row" data-i="${s.i}" style="--c:${s.col}"><span class="dot" style="display:block"></span><div><b>${esc(s.title)}</b><span>${esc(s.artist)} · ${esc(s.city)}, ${esc(s.country)} · ${esc(s.lang)}</span></div><em>${flag(s.cc)}</em></button>`).join("")||`<div style="color:var(--muted);padding:20px;text-align:center">Nothing matches. Try another word.</div>`;
+}
+$("#lbtn").onclick=()=>{$("#q").value="";rows();$("#lst").classList.add("on")};
+$("#lclose").onclick=()=>$("#lst").classList.remove("on");
+$("#q").oninput=e=>rows(e.target.value);
+$("#rows").onclick=e=>{const r=e.target.closest(".row");if(!r)return;$("#lst").classList.remove("on");select(+r.dataset.i)};
+
+chips();
+if(typeof THREE==="undefined"){$("#load").textContent="Couldn't load the 3D engine. Check your connection and refresh."}
+else try{initGL()}catch(e){$("#load").innerHTML="Your browser can't draw the 3D globe.<br><br><button class='fb' onclick=\"document.querySelector('#load').classList.add('gone');document.querySelector('#lbtn').click()\">Browse the song list instead</button>"}
+setTimeout(done,6000); // never block the UI on a slow texture
+</script>
+</body>
+</html>
